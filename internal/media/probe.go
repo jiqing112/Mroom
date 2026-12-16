@@ -468,7 +468,10 @@ func probeAAC(f *os.File, size int64) Info {
 			continue
 		}
 		srIdx := int(h[2]>>2) & 0x0f
-		if srIdx == 15 {
+		// 15 is forbidden and 13/14 are reserved; treating them as valid frames
+		// used to index past the sample-rate table and panic — one corrupted
+		// file aborted the entire library scan.
+		if srIdx == 15 || srIdx >= len(rates) {
 			_, _ = br.Discard(1)
 			continue
 		}

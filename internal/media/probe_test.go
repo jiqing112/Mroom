@@ -62,6 +62,17 @@ func TestProbeAAC(t *testing.T) {
 	}
 }
 
+func TestProbeAACReservedSampleRate(t *testing.T) {
+	// Sampling frequency indexes 13/14 are reserved in ADTS; a header carrying
+	// one used to index past the rate table and panic (probe.go:485).
+	// srIdx = (0x34>>2)&0x0f = 13, frameLen = 15 >= headerLen 7.
+	data := []byte{0xFF, 0xF1, 0x34, 0x00, 0x01, 0xFF, 0x00}
+	info := Probe(writeTemp(t, "reserved.aac", data))
+	if info.SampleRate != 0 || info.Duration != 0 {
+		t.Fatalf("unexpected info: %+v", info)
+	}
+}
+
 func TestProbeMP3TruncatedVBRI(t *testing.T) {
 	// A header that looks valid (MPEG1 Layer III, 128 kbps, 44.1 kHz) followed
 	// by just enough filler to place a "VBRI" tag — the buffer ends before the
