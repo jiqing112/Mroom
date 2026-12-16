@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mrome/internal/ratelimit"
 	"mrome/internal/store"
 	"mrome/internal/util"
 )
@@ -52,15 +53,19 @@ type Server struct {
 	secret   []byte
 	serverID string
 	prefix   string
+	// loginGuard throttles password guessing through AuthenticateByName, the
+	// one unauthenticated entry point of this API.
+	loginGuard *ratelimit.Guard
 }
 
 func New(st *store.Store, prefix string) *Server {
 	secret := []byte(st.GetSetting("secret", "mrome"))
 	return &Server{
-		Store:    st,
-		secret:   secret,
-		serverID: util.MD5Hex("mrome-jellyfin-server", string(secret)),
-		prefix:   prefix,
+		Store:      st,
+		secret:     secret,
+		serverID:   util.MD5Hex("mrome-jellyfin-server", string(secret)),
+		prefix:     prefix,
+		loginGuard: ratelimit.New(8, 5*time.Minute),
 	}
 }
 
@@ -179,6 +184,11 @@ func (s *Server) tokenUser(r *http.Request) (*store.User, bool) {
 }
 
 func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) {
+	key := util.ClientKey(r)
+	if s.loginGuard.Blocked(key) {
+		util.WriteJSON(w, http.StatusTooManyRequests, map[string]any{"error": "尝试次数过多，请 5 分钟后再试"})
+		return
+	}
 	var req struct {
 		Username string `json:"Username"`
 		Pw       string `json:"Pw"`
@@ -193,10 +203,12 @@ func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := s.Store.Authenticate(strings.TrimSpace(req.Username), req.Pw)
 	if err != nil {
+		s.loginGuard.Fail(key)
 		time.Sleep(300 * time.Millisecond)
 		util.WriteJSON(w, 401, map[string]any{"error": "用户名或密码错误"})
 		return
 	}
+	s.loginGuard.Reset(key)
 	token := util.SignJWT(s.secret, u.ID, u.SessionVersion, 30*24*time.Hour)
 	util.WriteJSON(w, 200, map[string]any{
 		"User":        s.userDto(u),

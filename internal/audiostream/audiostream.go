@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mrome/internal/ratelimit"
 	"mrome/internal/store"
 	"mrome/internal/util"
 )
@@ -17,10 +18,17 @@ import (
 type Server struct {
 	Store  *store.Store
 	secret []byte
+	// loginGuard throttles password guessing through auth.cgi, the only
+	// unauthenticated entry point of this API.
+	loginGuard *ratelimit.Guard
 }
 
 func New(st *store.Store) *Server {
-	return &Server{Store: st, secret: []byte(st.GetSetting("secret", "mrome"))}
+	return &Server{
+		Store:      st,
+		secret:     []byte(st.GetSetting("secret", "mrome")),
+		loginGuard: ratelimit.New(8, 5*time.Minute),
+	}
 }
 
 // apiInfo is what /webapi/query.cgi reports so clients can discover endpoints.
@@ -87,14 +95,21 @@ func (s *Server) auth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	key := util.ClientKey(r)
+	if s.loginGuard.Blocked(key) {
+		fail(w, 429)
+		return
+	}
 	account := first(r, "account", "username")
 	passwd := first(r, "passwd", "password")
 	u, err := s.Store.Authenticate(strings.TrimSpace(account), passwd)
 	if err != nil {
+		s.loginGuard.Fail(key)
 		time.Sleep(300 * time.Millisecond)
 		fail(w, 401)
 		return
 	}
+	s.loginGuard.Reset(key)
 	sid := util.SignJWT(s.secret, u.ID, u.SessionVersion, 30*24*time.Hour)
 	ok(w, map[string]any{"sid": sid, "did": "", "is_portal_port": false})
 }
