@@ -207,7 +207,7 @@
   </div>
 
   {#if showCover}
-    <Cover id={song.albumId} alt={song.album} rounded="sm" class="row-cover" size={160} />
+    <Cover id={song.albumId} alt={song.album} rounded="rounded-lg" class="row-cover" size={160} />
   {/if}
 
   <div class="main">
@@ -383,7 +383,7 @@
     z-index: 45;
     min-width: 190px;
     padding: 6px;
-    border-radius: var(--r-md);
+    border-radius: 14px;
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -425,7 +425,7 @@
     width: 100%;
     padding: 8px 9px;
     border: none;
-    border-radius: var(--r-sm);
+    border-radius: 8px;
     background: none;
     color: var(--text-2);
     font: inherit;
@@ -439,10 +439,10 @@
     color: var(--text);
   }
   .menu-item.danger {
-    color: var(--danger);
+    color: #fb7185;
   }
   .menu-item.danger:hover {
-    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    background: rgba(251, 113, 133, 0.1);
   }
   /* Between the collapsed sidebar and the phone layout the album column is the
      first thing to go — it squeezes the title harder than anything else. */

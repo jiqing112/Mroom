@@ -91,7 +91,7 @@
           <Cover
             id={playlistPicker.track.albumId}
             alt={playlistPicker.track.album}
-            rounded="sm"
+            rounded="rounded-md"
             class="thumb"
             size={160}
           />
@@ -109,7 +109,7 @@
         {#if loading}
           <div class="hint">正在载入歌单…</div>
         {:else if !playlists.length}
-          <div class="hint">还没有歌单</div>
+          <div class="hint">还没有歌单，在下面创建一个。</div>
         {:else}
           {#each playlists as p (p.id)}
             <button class="row" onclick={() => addTo(p)} disabled={!!busy}>
@@ -164,7 +164,7 @@
   .panel {
     width: min(460px, 100%);
     max-height: min(74vh, 640px);
-    border-radius: var(--r-xl);
+    border-radius: 24px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -213,7 +213,7 @@
     width: 100%;
     padding: 10px 12px;
     border: 1px solid transparent;
-    border-radius: var(--r-md);
+    border-radius: 12px;
     background: none;
     color: var(--text);
     text-align: left;
@@ -258,7 +258,7 @@
     min-width: 0;
     height: 38px;
     padding: 0 12px;
-    border-radius: var(--r-sm);
+    border-radius: 10px;
     border: 1px solid var(--line);
     background: var(--bg);
     color: var(--text);

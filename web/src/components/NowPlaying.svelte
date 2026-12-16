@@ -197,15 +197,15 @@
     class="stage"
     bind:this={stageEl}
     tabindex="-1"
+    onkeydown={trapFocus}
     transition:fade={{ duration: 260 }}
     style={`--drag:${dragY}px`}
     role="dialog"
     aria-modal="true"
     aria-label="正在播放"
-    onkeydown={trapFocus}
   >
     <div class="bg" aria-hidden="true">
-      <Cover id={track.albumId || track.coverArt} alt="" rounded="none" class="bg-img" eager sizes="320px" />
+      <Cover id={track.albumId || track.coverArt} alt="" rounded="rounded-none" class="bg-img" eager sizes="320px" />
       <div class="veil"></div>
     </div>
 
@@ -216,6 +216,8 @@
     >
       <header class="head">
         <div class="head-left">
+          <span class="eyebrow">Now Playing</span>
+          <span class="dot-sep"></span>
           <span class="src">{track.suffix?.toUpperCase()} · {track.bitrate || '—'} kbps</span>
         </div>
         <button class="icon-btn close" onclick={closeStage} aria-label="关闭">
@@ -243,7 +245,7 @@
           >
             <div class="disc">
               <div class="label">
-                <Cover id={track.albumId || track.coverArt} alt={track.album} rounded="full" eager sizes="(max-width: 640px) 52vw, 390px" />
+                <Cover id={track.albumId || track.coverArt} alt={track.album} rounded="rounded-full" eager sizes="(max-width: 640px) 52vw, 390px" />
               </div>
               <div class="hole"></div>
             </div>
@@ -341,6 +343,7 @@
                 <div class="lyrics-empty">
                   <div class="empty-mark">♪</div>
                   <p>这首歌还没有歌词</p>
+                  <span>将同名 .lrc 文件放在音频旁，或写入内嵌歌词后重新扫描。</span>
                 </div>
               {:else}
                 <div class="lyrics-pad"></div>
@@ -374,7 +377,7 @@
                           {i + 1}
                         {/if}
                       </span>
-                      <Cover id={item.albumId} alt={item.album} rounded="sm" class="q-cover" size={96} />
+                      <Cover id={item.albumId} alt={item.album} rounded="rounded-md" class="q-cover" size={96} />
                       <span class="q-meta">
                         <span class="q-title clamp-1">{item.title}</span>
                         <span class="q-artist clamp-1">{item.artist}</span>
@@ -396,6 +399,11 @@
 {/if}
 
 <style>
+  /* The stage receives programmatic focus for the focus trap; the container
+   * itself must not paint a focus ring. */
+  .stage:focus {
+    outline: none;
+  }
   .stage {
     position: fixed;
     inset: 0;
@@ -404,11 +412,6 @@
     color: var(--text);
     background: #06060a;
     isolation: isolate;
-  }
-  /* The stage receives programmatic focus for the focus trap; the container
-   * itself must not paint a focus ring. */
-  .stage:focus {
-    outline: none;
   }
   :global([data-theme='light']) .stage {
     background: #f1eee8;
@@ -459,6 +462,13 @@
   .head-left {
     display: flex;
     align-items: center;
+    gap: 10px;
+  }
+  .dot-sep {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--text-3);
   }
   .src {
     font-size: 10px;
@@ -579,7 +589,7 @@
   }
   .panel {
     height: min(70vh, 660px);
-    border-radius: var(--r-xl);
+    border-radius: 28px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -627,8 +637,8 @@
     transition: all 0.2s var(--ease);
   }
   .clear-queue:hover {
-    color: var(--danger);
-    border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+    color: #fb7185;
+    border-color: rgba(251, 113, 133, 0.35);
   }
   .count {
     font-size: 10px;
@@ -711,7 +721,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    border-radius: var(--r-md);
+    border-radius: 12px;
     border: 1px solid transparent;
     transition: background 0.2s var(--ease);
   }
@@ -808,6 +818,9 @@
     .lyrics-empty {
       min-height: 150px;
     }
+    .head .eyebrow {
+      font-size: 9px;
+    }
   }
   @media (max-width: 640px) {
     .inner {
@@ -837,7 +850,7 @@
     .panel {
       height: 42vh;
       min-height: 280px;
-      border-radius: var(--r-lg);
+      border-radius: 22px;
     }
     .lyrics,
     .queue {

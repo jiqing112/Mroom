@@ -22,7 +22,7 @@
     text-align: center;
     padding: 56px 20px;
     border: 1px dashed var(--line-strong);
-    border-radius: var(--r-xl);
+    border-radius: 24px;
     background: var(--glass);
   }
   .mark {

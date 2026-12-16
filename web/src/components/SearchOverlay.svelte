@@ -1,5 +1,5 @@
 <script>
-  import { Search, X, Music2, Disc3, Users } from 'lucide-svelte'
+  import { Search, X, Music2, Disc3, Users, CornerDownLeft } from 'lucide-svelte'
   import { ui, closeSearch } from '../lib/ui.svelte.js'
   import { api } from '../lib/api.js'
   import { navigate } from '../lib/router.svelte.js'
@@ -145,8 +145,9 @@
         {#if loading}
           <div class="hint-row">搜索中…</div>
         {:else if !q.trim()}
+          <div class="hint-row">输入关键词开始搜索，支持标题、艺术家与专辑名。</div>
         {:else if total === 0}
-          <div class="hint-row">没有找到 “{q}”</div>
+          <div class="hint-row">没有找到与 “{q}” 相关的内容</div>
         {:else}
           {#if results.artists.length}
             <div class="group-label">艺术家</div>
@@ -157,7 +158,7 @@
                 onclick={() => choose({ type: 'artist', item: a })}
                 onmouseenter={() => (cursor = offset('artist') + i)}
               >
-                <Cover id={a.coverArt || a.id} alt={a.name} rounded="full" class="r-cover" size={96} />
+                <Cover id={a.coverArt || a.id} alt={a.name} rounded="rounded-full" class="r-cover" size={96} />
                 <div class="r-main">
                   <div class="r-title">
                     {#each parts(a.name) as p}<span class:hit={p.hit}>{p.t}</span>{/each}
@@ -178,7 +179,7 @@
                 onclick={() => choose({ type: 'album', item: a })}
                 onmouseenter={() => (cursor = offset('album') + i)}
               >
-                <Cover id={a.id} alt={a.name} rounded="sm" class="r-cover" size={96} />
+                <Cover id={a.id} alt={a.name} rounded="rounded-md" class="r-cover" size={96} />
                 <div class="r-main">
                   <div class="r-title">
                     {#each parts(a.name) as p}<span class:hit={p.hit}>{p.t}</span>{/each}
@@ -199,7 +200,7 @@
                 onclick={() => choose({ type: 'song', item: s })}
                 onmouseenter={() => (cursor = offset('song') + i)}
               >
-                <Cover id={s.albumId} alt={s.album} rounded="sm" class="r-cover" size={96} />
+                <Cover id={s.albumId} alt={s.album} rounded="rounded-md" class="r-cover" size={96} />
                 <div class="r-main">
                   <div class="r-title">
                     {#each parts(s.title) as p}<span class:hit={p.hit}>{p.t}</span>{/each}
@@ -213,6 +214,12 @@
             {/each}
           {/if}
         {/if}
+      </div>
+
+      <div class="foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+        <span><kbd>↵</kbd> 打开</span>
+        <span><CornerDownLeft size={11} /> 播放歌曲</span>
       </div>
     </div>
   </div>
@@ -234,7 +241,7 @@
   .panel {
     width: min(680px, 94vw);
     max-height: min(70vh, 640px);
-    border-radius: var(--r-xl);
+    border-radius: 24px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -292,7 +299,7 @@
     gap: 12px;
     width: 100%;
     padding: 7px 10px;
-    border-radius: var(--r-md);
+    border-radius: 12px;
     border: 1px solid transparent;
     background: none;
     color: var(--text);
@@ -344,5 +351,19 @@
     text-align: center;
     color: var(--text-3);
     font-size: 12.5px;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 18px;
+    border-top: 1px solid var(--line);
+    font-size: 10.5px;
+    color: var(--text-3);
+  }
+  .foot span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
 </style>

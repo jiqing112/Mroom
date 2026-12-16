@@ -1,5 +1,4 @@
 <script>
-  import { onDestroy } from 'svelte'
   import { UploadCloud, FileAudio, Check, X, RotateCw, FolderOpen, ShieldAlert, ArrowRight, Loader2 } from 'lucide-svelte'
   import { api } from '../lib/api.js'
   import { auth } from '../lib/auth.svelte.js'
@@ -24,14 +23,6 @@
   const finishedCount = $derived(doneCount + skippedCount)
   const busy = $derived(items.some((i) => i.status === 'uploading' || i.status === 'queued'))
 
-  onDestroy(() => {
-    // Leaving the page must actually stop the in-flight chunk fetches instead
-    // of letting them run invisibly in the background.
-    for (const i of items) {
-      if (i.status === 'uploading') i.ctrl?.abort()
-    }
-  })
-
   function humanSize(bytes) {
     if (bytes > 1024 * 1024 * 1024) return `${(bytes / 1024 ** 3).toFixed(1)} GB`
     if (bytes > 1024 * 1024) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
@@ -52,8 +43,7 @@
         progress: 0,
         status: 'queued',
         error: '',
-        id: null,
-        ctrl: null
+        id: null
       })
       added++
     }
@@ -74,52 +64,26 @@
     }
   }
 
-  async function startSession(item) {
-    const init = await api.post('/api/upload/init', {
-      filename: item.name,
-      relativePath: item.rel,
-      size: item.size
-    })
-    item.id = init.id
-    return init.chunkSize
-  }
-
   async function upload(item) {
-    item.ctrl = new AbortController()
     try {
-      let chunk = 4 << 20
+      const init = await api.post('/api/upload/init', {
+        filename: item.name,
+        relativePath: item.rel,
+        size: item.size
+      })
+      item.id = init.id
       let sent = 0
-      if (item.id) {
-        // The upload session survived the failure: the server reports how much
-        // it already holds, so continue from there instead of re-sending it.
-        try {
-          const st = await api.get(`/api/upload/${item.id}`)
-          chunk = st.chunkSize || chunk
-          sent = Math.min(Math.max(0, st.received || 0), item.size)
-        } catch {
-          item.id = null // session gone (restart or cleanup): start a fresh one
-        }
-      }
-      if (!item.id) chunk = await startSession(item)
-      item.progress = item.size ? sent / item.size : 1
       while (sent < item.size) {
         if (item.status === 'canceled') return
-        const end = Math.min(sent + chunk, item.size)
+        const end = Math.min(sent + init.chunkSize, item.size)
         const res = await fetch(`/api/upload/${item.id}?offset=${sent}`, {
           method: 'PUT',
           body: item.file.slice(sent, end),
-          credentials: 'same-origin',
-          signal: item.ctrl.signal
+          credentials: 'same-origin'
         })
         if (res.status === 409) {
           const d = await res.json().catch(() => ({}))
           sent = d.received || 0
-          continue
-        }
-        if (res.status === 404) {
-          // The server no longer knows this session (it restarted mid-upload).
-          chunk = await startSession(item)
-          sent = 0
           continue
         }
         if (!res.ok) {
@@ -148,24 +112,23 @@
         }
       }
     } catch (e) {
-      if (e?.name === 'AbortError' || item.status === 'canceled') return
       item.status = 'error'
       item.error = e.message
       notify.err(`${item.name}: ${e.message}`)
     }
   }
 
-  // Retry keeps the upload session: the server still holds the already-sent
-  // bytes, so the next run resumes instead of restarting from zero.
   function retry(item) {
+    if (item.id) api.del(`/api/upload/${item.id}`).catch(() => {})
     item.status = 'queued'
+    item.progress = 0
     item.error = ''
+    item.id = null
     pump()
   }
 
   function cancel(item) {
     item.status = 'canceled'
-    item.ctrl?.abort()
     if (item.id) api.del(`/api/upload/${item.id}`).catch(() => {})
     items = items.filter((i) => i.key !== item.key)
   }
@@ -191,7 +154,9 @@
   <div class="page rise">
     <header class="page-head">
       <div>
+        <div class="eyebrow">Ingest</div>
         <h1 class="page-title">上传音乐</h1>
+        <div class="page-sub">拖入文件或文件夹，自动读取标签并归入音乐库</div>
       </div>
       {#if doneCount > 0}
         <button class="btn" onclick={() => navigate('/songs')}>
@@ -215,7 +180,8 @@
       ondrop={onDrop}
     >
       <div class="drop-icon"><UploadCloud size={26} strokeWidth={1.4} /></div>
-      <div class="drop-title">拖入音频文件，或点击选择</div>
+      <div class="drop-title">拖拽音频到这里</div>
+      <div class="drop-sub">或点击选择文件 · 支持 MP3 / FLAC / M4A / WAV / OGG / OPUS</div>
       <div class="drop-actions">
         <button
           class="btn"
@@ -236,6 +202,7 @@
           <FolderOpen size={14} /> 选择文件夹
         </button>
       </div>
+      <div class="drop-foot">大文件自动分片上传（4 MB / 片），中断后可从已上传位置继续</div>
     </div>
 
     <input
@@ -265,6 +232,7 @@
       <section class="queue">
         <div class="queue-head">
           <div>
+            <span class="eyebrow">Queue</span>
             <span class="q-summary">
               {finishedCount}/{items.length} 完成 · {humanSize(sentBytes)} / {humanSize(totalBytes)}
             </span>
@@ -334,7 +302,7 @@
   .dropzone {
     position: relative;
     border: 1px dashed var(--line-strong);
-    border-radius: var(--r-xl);
+    border-radius: 28px;
     padding: 56px 24px 40px;
     display: flex;
     flex-direction: column;
@@ -376,10 +344,20 @@
     font-weight: 500;
     letter-spacing: -0.02em;
   }
+  .drop-sub {
+    font-size: 12px;
+    color: var(--text-3);
+  }
   .drop-actions {
     display: flex;
     gap: 8px;
     margin-top: 14px;
+  }
+  .drop-foot {
+    margin-top: 18px;
+    font-size: 10.5px;
+    color: var(--text-3);
+    letter-spacing: 0.02em;
   }
   .queue {
     margin-top: 34px;
@@ -432,13 +410,13 @@
     align-items: center;
     gap: 12px;
     padding: 10px 12px;
-    border-radius: var(--r-md);
+    border-radius: 14px;
     border: 1px solid var(--line);
     background: var(--glass);
   }
   .file.done {
-    border-color: color-mix(in srgb, var(--ok) 22%, transparent);
-    background: color-mix(in srgb, var(--ok) 5%, transparent);
+    border-color: rgba(74, 222, 128, 0.22);
+    background: rgba(74, 222, 128, 0.05);
   }
   .file.skipped {
     opacity: 0.72;
@@ -447,13 +425,13 @@
     color: var(--text-3);
   }
   .file.error {
-    border-color: color-mix(in srgb, var(--danger) 28%, transparent);
-    background: color-mix(in srgb, var(--danger) 5%, transparent);
+    border-color: rgba(251, 113, 133, 0.28);
+    background: rgba(251, 113, 133, 0.05);
   }
   .f-icon {
     width: 34px;
     height: 34px;
-    border-radius: var(--r-sm);
+    border-radius: 10px;
     display: grid;
     place-items: center;
     background: var(--glass-2);
@@ -478,10 +456,10 @@
     flex-wrap: wrap;
   }
   .ok {
-    color: var(--ok);
+    color: #4ade80;
   }
   .bad {
-    color: var(--danger);
+    color: #fb7185;
   }
   .f-bar {
     height: 2px;
@@ -497,7 +475,7 @@
     transition: width 0.25s linear;
   }
   .file.done .f-bar i {
-    background: var(--ok);
+    background: #4ade80;
   }
   .f-end {
     flex: none;
@@ -506,7 +484,7 @@
     place-items: center;
   }
   .check {
-    color: var(--ok);
+    color: #4ade80;
   }
   .denied {
     display: flex;
@@ -521,7 +499,7 @@
   @media (max-width: 860px) {
     .dropzone {
       padding: 40px 18px 30px;
-      border-radius: var(--r-lg);
+      border-radius: 22px;
     }
     .drop-title {
       font-size: 16px;

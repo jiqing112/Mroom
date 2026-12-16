@@ -2,10 +2,12 @@
   import { onMount } from 'svelte'
   import { initTheme } from './lib/theme.svelte.js'
   import { initPerf } from './lib/perf.svelte.js'
+  import { initPrefs, prefs } from './lib/prefs.svelte.js'
   import { initRouter, route, navigate } from './lib/router.svelte.js'
   import { auth, loadMe } from './lib/auth.svelte.js'
-  import { initPlayer, player, toggle, seek, toggleMute, next, prev, stop } from './lib/player.svelte.js'
+  import { initPlayer, player, currentTrack, toggle, seek, toggleMute, next, prev, stop } from './lib/player.svelte.js'
   import { ui, openSearch, closeSearch, closeSettings, openStage, closeStage } from './lib/ui.svelte.js'
+  import { api } from './lib/api.js'
   import Aurora from './components/Aurora.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import TopBar from './components/TopBar.svelte'
@@ -30,11 +32,22 @@
   import Upload from './pages/Upload.svelte'
 
   let ready = $state(false)
+  let stats = $state(null)
   let mainEl = $state(null)
+
+  async function loadStats() {
+    try {
+      const data = await api.get('/api/home')
+      stats = data.stats
+    } catch {
+      /* ignore */
+    }
+  }
 
   onMount(() => {
     initPerf()
     initTheme()
+    initPrefs()
     initRouter()
 
     loadMe().then(() => {
@@ -43,6 +56,7 @@
       else if (route.name === 'login' && !auth.user.guest) navigate('/')
     })
 
+    const onRefresh = () => loadStats()
     const onNav = () => {
       if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' })
     }
@@ -52,9 +66,11 @@
       auth.user = null
       navigate('/login', { replace: true })
     }
+    window.addEventListener('mrome:refresh', onRefresh)
     window.addEventListener('mrome:navigate', onNav)
     window.addEventListener('mrome:unauthorized', onUnauthorized)
     return () => {
+      window.removeEventListener('mrome:refresh', onRefresh)
       window.removeEventListener('mrome:navigate', onNav)
       window.removeEventListener('mrome:unauthorized', onUnauthorized)
     }
@@ -65,11 +81,24 @@
     // Only touch the audio pipeline once there is a session: restoring a saved
     // queue on the login screen would request /api/stream and fail with 401.
     initPlayer()
+    loadStats()
   })
 
   $effect(() => {
     if (route.name === 'settings' && auth.user) ui.settingsOpen = true
     if (route.name === 'login' && auth.user && !auth.user.guest) navigate('/')
+  })
+
+  // 标签页标题跟随正在播放的歌曲；开关关闭或无歌可放时回到品牌名。
+  $effect(() => {
+    if (typeof document === 'undefined') return
+    const track = prefs.titleNowPlaying ? currentTrack() : null
+    if (!track) {
+      document.title = 'Mrome'
+      return
+    }
+    const what = `${track.title} · ${track.artist}`
+    document.title = player.playing ? `▶ ${what} — Mrome` : `${what} — Mrome`
   })
 
   function onKey(e) {
@@ -113,6 +142,9 @@
         e.preventDefault()
         seek(player.time - (e.shiftKey ? 30 : 5))
         break
+      case 'ArrowUp':
+        e.preventDefault()
+        break
       case 'm':
       case 'M':
         toggleMute()
@@ -153,7 +185,7 @@
 {:else}
   <div class="app grain">
     <Aurora />
-    <Sidebar />
+    <Sidebar {stats} />
     <main class="main scroll" bind:this={mainEl}>
       <TopBar />
       <div class="main-inner">
@@ -181,7 +213,8 @@
           <Upload />
         {:else}
           <div class="notfound">
-            <h1>页面不存在</h1>
+            <div class="eyebrow">404</div>
+            <h1>这一页没有声音</h1>
             <button class="btn btn-primary" onclick={() => navigate('/')}>回到首页</button>
           </div>
         {/if}

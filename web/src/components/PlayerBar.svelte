@@ -17,6 +17,8 @@
     Star,
     Loader2
   } from 'lucide-svelte'
+  import { fly } from 'svelte/transition'
+  import { onDestroy } from 'svelte'
   import Cover from './Cover.svelte'
   import Slider from './Slider.svelte'
   import {
@@ -42,10 +44,27 @@
   const pct = $derived(duration > 0 ? Math.min(100, (player.time / duration) * 100) : 0)
   const mode = $derived(playMode())
 
+  // Transient hint above the bar that names the mode just selected. It lives
+  // next to the player instead of the global toast stack so it can point at the
+  // controls it belongs to and never collides with playback error messages.
+  let tipText = $state('')
+  let tipSeq = $state(0)
+  let tipTimer = 0
+
+  function pickMode(id) {
+    setPlayMode(id)
+    tipText = PLAY_MODES.find((m) => m.id === id)?.label || ''
+    tipSeq += 1
+    clearTimeout(tipTimer)
+    tipTimer = setTimeout(() => (tipText = ''), 2000)
+  }
+
   // Mobile keeps a single mode button that cycles order → one → shuffle.
   function cycleMode() {
-    setPlayMode(mode === 'order' ? 'one' : mode === 'one' ? 'shuffle' : 'order')
+    pickMode(mode === 'order' ? 'one' : mode === 'one' ? 'shuffle' : 'order')
   }
+
+  onDestroy(() => clearTimeout(tipTimer))
 
   async function toggleStar() {
     if (!track) return
@@ -66,9 +85,28 @@
   <div class="player glass-deep">
     <div class="m-progress" aria-hidden="true"><i style={`transform:scaleX(${pct / 100})`}></i></div>
 
+    <div class="tip-layer" aria-live="polite">
+      {#if tipText}
+        {#key tipSeq}
+          <div class="mode-tip" transition:fly={{ y: 8, duration: 200 }}>
+            <span class="tip-ico">
+              {#if mode === 'one'}
+                <Repeat1 size={13} strokeWidth={1.8} />
+              {:else if mode === 'shuffle'}
+                <Shuffle size={13} strokeWidth={1.8} />
+              {:else}
+                <ListStart size={13} strokeWidth={1.8} />
+              {/if}
+            </span>
+            <span>{tipText}</span>
+          </div>
+        {/key}
+      {/if}
+    </div>
+
     <div class="left">
       <button class="cover-btn" onclick={() => openStage(false)} aria-label="打开播放舞台">
-        <Cover id={track.albumId || track.coverArt} alt={track.album} rounded="sm" class="thumb" eager size={160} />
+        <Cover id={track.albumId || track.coverArt} alt={track.album} rounded="rounded-[10px]" class="thumb" eager size={160} />
         <span class="expand-hint"></span>
       </button>
       <div class="meta">
@@ -149,7 +187,7 @@
         <button
           class="icon-btn"
           class:active={mode === 'shuffle'}
-          onclick={() => setPlayMode(mode === 'shuffle' ? 'order' : 'shuffle')}
+          onclick={() => pickMode(mode === 'shuffle' ? 'order' : 'shuffle')}
           title="随机播放"
           aria-label="随机播放"
           aria-pressed={mode === 'shuffle'}
@@ -174,7 +212,7 @@
         <button
           class="icon-btn"
           class:active={mode === 'one'}
-          onclick={() => setPlayMode(mode === 'one' ? 'order' : 'one')}
+          onclick={() => pickMode(mode === 'one' ? 'order' : 'one')}
           title="单曲循环"
           aria-label="单曲循环"
           aria-pressed={mode === 'one'}
@@ -239,7 +277,7 @@
     bottom: 16px;
     z-index: 45;
     height: 88px;
-    border-radius: var(--r-xl);
+    border-radius: 24px;
     background: var(--bar-bg);
     backdrop-filter: blur(36px) saturate(170%);
     display: grid;
@@ -261,7 +299,7 @@
     background: none;
     padding: 0;
     cursor: pointer;
-    border-radius: var(--r-md);
+    border-radius: 12px;
   }
   .cover-btn :global(.thumb) {
     width: 52px;
@@ -302,6 +340,38 @@
     display: flex;
     align-items: center;
     gap: 4px;
+  }
+  /* Floating hint above the bar, naming the mode that was just selected. */
+  .tip-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -46px;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .mode-tip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--glass-3);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(24px) saturate(150%);
+    color: var(--text);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .tip-ico {
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--accent);
   }
   .play {
     width: 38px;
@@ -379,7 +449,7 @@
       bottom: 8px;
       height: 84px;
       padding: 8px 12px;
-      border-radius: var(--r-lg);
+      border-radius: 20px;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -396,7 +466,7 @@
     .cover-btn :global(.thumb) {
       width: 40px;
       height: 40px;
-      border-radius: var(--r-sm);
+      border-radius: 9px;
     }
     .center,
     .right,

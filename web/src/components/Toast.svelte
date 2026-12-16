@@ -53,10 +53,10 @@
     flex: none;
   }
   .ok .dot {
-    background: var(--ok);
+    background: #4ade80;
   }
   .err .dot {
-    background: var(--danger);
+    background: #fb7185;
   }
   @media (max-width: 860px) {
     .toasts {

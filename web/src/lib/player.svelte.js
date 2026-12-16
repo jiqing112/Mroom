@@ -1,6 +1,7 @@
 import { api } from './api.js'
 import { paletteFor, applyAccent, fallbackPalette } from './colors.svelte.js'
 import { notify } from './toast.svelte.js'
+import { prefs } from './prefs.svelte.js'
 
 const KEY = 'mrome.player.v1'
 
@@ -504,13 +505,19 @@ function restore() {
   if (track) {
     audio.src = `/api/stream/${track.id}`
     player.duration = track.duration || 0
-    pendingSeek = saved.time || 0
+    pendingSeek = prefs.rememberProgress ? saved.time || 0 : 0
     player.time = pendingSeek
     // Old saved states have no "playing" flag. If they were past the very
     // beginning, assume the user was listening and resume; otherwise stay
     // paused. Newer saves carry the exact intent.
-    const savedPlaying =
-      saved.playing === undefined ? !!(saved.time > 0) : !!saved.playing
+    // Old saves carry no "playing" flag: infer from being past the beginning.
+    // The autoplay preference gates the whole resume: off means the page
+    // always opens paused.
+    const savedPlaying = prefs.autoplay
+      ? saved.playing === undefined
+        ? !!(saved.time > 0)
+        : !!saved.playing
+      : false
     shouldPlay = savedPlaying
     resumeWanted = savedPlaying
     const threshold = track.duration > 0 ? Math.min(30, track.duration * 0.5) : 30

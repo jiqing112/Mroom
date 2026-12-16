@@ -84,7 +84,7 @@
           <Cover
             id={renameDialog.track.albumId}
             alt={renameDialog.track.album}
-            rounded="sm"
+            rounded="rounded-md"
             class="thumb"
             size={160}
           />
@@ -143,7 +143,7 @@
   }
   .panel {
     width: min(400px, 100%);
-    border-radius: var(--r-xl);
+    border-radius: 24px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -196,7 +196,7 @@
     width: 100%;
     height: 40px;
     padding: 0 12px;
-    border-radius: var(--r-sm);
+    border-radius: 10px;
     border: 1px solid var(--line);
     background: var(--bg);
     color: var(--text);

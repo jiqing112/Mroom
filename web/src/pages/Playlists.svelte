@@ -77,7 +77,9 @@
 <div class="page rise">
   <header class="page-head">
     <div>
+      <div class="eyebrow">Playlists</div>
       <h1 class="page-title">歌单</h1>
+      <div class="page-sub">{playlists.length} 个歌单 · 与 Subsonic 客户端双向同步</div>
     </div>
     <button class="btn btn-primary" onclick={create}>
       <Plus size={15} /> 新建歌单
@@ -87,7 +89,7 @@
   {#if loading && !playlists.length}
     <div class="loading">正在载入…</div>
   {:else if !playlists.length}
-    <EmptyState icon={ListMusic} title="还没有歌单">
+    <EmptyState icon={ListMusic} title="还没有歌单" desc="创建歌单，把喜欢的曲目串成一段旅程；在 Subsonic 客户端里创建的歌单也会出现在这里。">
       <button class="btn btn-primary" onclick={create}><Plus size={14} /> 新建歌单</button>
     </EmptyState>
   {:else}
@@ -97,7 +99,7 @@
           <div class="stack">
             <div class="layer l2"></div>
             <div class="layer l1"></div>
-            <Cover id={p.coverArt} alt={p.name} rounded="md" class="cover" sizes="(max-width: 860px) 44vw, 200px" />
+            <Cover id={p.coverArt} alt={p.name} rounded="rounded-[14px]" class="cover" sizes="(max-width: 860px) 44vw, 200px" />
             <button class="play" onclick={(e) => play(p, e)} aria-label="播放歌单">
               <Play size={15} fill="currentColor" style="margin-left:2px" />
             </button>
@@ -114,6 +116,7 @@
       <button class="pl-new" onclick={create}>
         <span class="plus-box"><Plus size={20} strokeWidth={1.6} /></span>
         <span class="name">新建歌单</span>
+        <span class="sub">从空白开始</span>
       </button>
     </div>
   {/if}
@@ -146,7 +149,7 @@
   .layer {
     position: absolute;
     inset: 0;
-    border-radius: var(--r-md);
+    border-radius: 14px;
     background: var(--glass-2);
     border: 1px solid var(--line);
     transition: transform 0.45s var(--ease);
@@ -235,7 +238,7 @@
     place-items: center;
     aspect-ratio: 1;
     margin-bottom: 12px;
-    border-radius: var(--r-md);
+    border-radius: 14px;
     border: 1px dashed var(--line-strong);
     background: var(--glass);
     color: var(--text-3);
@@ -250,10 +253,13 @@
   .pl-new:hover .name {
     color: var(--text);
   }
-  .pl-new .name {
+  .pl-new .name,
+  .pl-new .sub {
     display: block;
-    margin-top: 3px;
-    font-size: 11px;
+  }
+  .loading {
+    padding: 60px 0;
+    text-align: center;
     color: var(--text-3);
   }
   @media (max-width: 860px) {
