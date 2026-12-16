@@ -64,6 +64,7 @@ func New(st *store.Store, sc *scanner.Scanner, cfg config.Config) *Server {
 	}
 	s.guestMode = cfg.GuestMode
 	s.guestID = st.GetSetting("guest_user_id", "")
+	go s.sweepStaleUploads()
 	return s
 }
 
@@ -372,6 +373,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 	util.WriteJSON(w, http.StatusOK, map[string]any{
 		"app":         s.appInfo(),
 		"needsSetup":  users == 0,
+		"guestMode":   s.guestEnabled(),
 		"subsonicApi": "/rest",
 	})
 }

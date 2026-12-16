@@ -24,6 +24,23 @@ type uploadMeta struct {
 
 const chunkSize = 4 << 20 // 4 MiB
 
+// validUploadID accepts only the ids this server hands out (RandomHex →
+// lowercase hex). Path values arrive URL-decoded from the router, so a segment
+// containing %2F or .. would otherwise escape the uploads directory when
+// joined into the .json/.part file names below.
+func validUploadID(id string) bool {
+	if len(id) == 0 || len(id) > 64 {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) uploadMetaPath(id string) string {
 	return filepath.Join(s.Cfg.UploadsDir, id+".json")
 }
@@ -33,6 +50,9 @@ func (s *Server) uploadPartPath(id string) string {
 }
 
 func (s *Server) loadUpload(id string) (*uploadMeta, error) {
+	if !validUploadID(id) {
+		return nil, os.ErrNotExist
+	}
 	if v, ok := s.uploads.Load(id); ok {
 		return v.(*uploadMeta), nil
 	}
@@ -246,10 +266,38 @@ func (s *Server) uploadComplete(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) uploadAbort(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	if !validUploadID(id) {
+		util.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "上传任务不存在"})
+		return
+	}
 	s.uploads.Delete(id)
 	_ = os.Remove(s.uploadPartPath(id))
 	_ = os.Remove(s.uploadMetaPath(id))
 	util.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// sweepStaleUploads removes upload sessions abandoned more than a day ago (a
+// closed tab, a server restart mid-upload): their .json metadata and .part
+// buffer would otherwise sit in the uploads dir forever, a full-size .part
+// being up to max_upload_mb. Recent sessions are left alone so a page kept
+// open since yesterday can still resume.
+func (s *Server) sweepStaleUploads() {
+	entries, err := os.ReadDir(s.Cfg.UploadsDir)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-24 * time.Hour)
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || (!strings.HasSuffix(name, ".json") && !strings.HasSuffix(name, ".part")) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || info.ModTime().After(cutoff) {
+			continue
+		}
+		_ = os.Remove(filepath.Join(s.Cfg.UploadsDir, name))
+	}
 }
 
 func copyFile(src, dst string) error {
